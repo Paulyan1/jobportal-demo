@@ -1,6 +1,7 @@
 package com.jobportal.jobportal_demo.controller;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -27,6 +28,8 @@ import org.springframework.web.multipart.MultipartFile;
 import com.jobportal.jobportal_demo.entity.JobSeekerProfile;
 import com.jobportal.jobportal_demo.entity.Skills;
 import com.jobportal.jobportal_demo.entity.Users;
+import com.jobportal.jobportal_demo.kafka.KafkaProducerService;
+import com.jobportal.jobportal_demo.kafka.ProfileUpdatedEvent;
 import com.jobportal.jobportal_demo.repository.UsersRepository;
 import com.jobportal.jobportal_demo.service.JobSeekerProfileService;
 import com.jobportal.jobportal_demo.util.FileDownloadUtil;
@@ -41,6 +44,9 @@ public class JobSeekerProfileController {
 
     @Autowired
     private UsersRepository usersRepository;
+
+    @Autowired
+    private KafkaProducerService kafkaProducerService;
 
     @GetMapping("/job-seeker-profile/")
     public String jobSeekerProfile(Model model) {
@@ -109,6 +115,11 @@ public class JobSeekerProfileController {
         }
 
         jobSeekerProfileService.addNew(jobSeekerProfile);
+
+        if (jobSeekerProfile.getUser() != null) {
+            kafkaProducerService.publishProfileUpdated(new ProfileUpdatedEvent(
+                    jobSeekerProfile.getUserAccountId(), jobSeekerProfile.getUser().getEmail(), Instant.now()));
+        }
 
         try {
             String uploadDir = "photos/candidate/" + jobSeekerProfile.getUserAccountId();
